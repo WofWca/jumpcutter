@@ -33,6 +33,27 @@ along with Jump Cutter Browser Extension.  If not, see <https://www.gnu.org/lice
   let videoEl: HTMLVideoElement;
   let objectURL: ReturnType<typeof URL.createObjectURL> | undefined;
 
+  let playerWidth = 0;
+  let videoWidth = 0;
+  let customWidth: number | undefined;
+  let x = 0;
+  let y = 0;
+  $: maxX = Math.max(0, playerWidth - videoWidth);
+  $: offsetX = Math.min(x, maxX);
+
+  onMount(() => {
+    const observer = new ResizeObserver(() => {
+      videoWidth = videoEl.clientWidth;
+    });
+    observer.observe(videoEl);
+    return () => observer.disconnect();
+  });
+
+  function resetLayout() {
+    customWidth = undefined;
+    x = y = 0;
+  }
+
   let currFileInd: number;
   // Need this because Svelte's reactivity doesn't appear to work properly with `FileList`.
   let files: File[] = [];
@@ -105,9 +126,45 @@ along with Jump Cutter Browser Extension.  If not, see <https://www.gnu.org/lice
 <!-- TODO but can we add a way to add captions? -->
 <!-- svelte-ignore a11y-media-has-caption -->
 <div class="video-and-file-input">
-  <div style="display: flex; flex-wrap: wrap;">
+  {#if objectURL}
+    <details>
+      <summary>{getMessage("video")} ↔ ↕</summary>
+      <div class="layout-controls">
+        <label>
+          {getMessage("chartWidthPx")}
+          <input
+            type="range"
+            min={Math.min(160, playerWidth)}
+            max={playerWidth}
+            value={Math.min(playerWidth, customWidth ?? videoWidth)}
+            on:input={(event) =>
+              (customWidth = event.currentTarget.valueAsNumber)}
+          />
+        </label>
+        <label>
+          X ↔
+          <input
+            type="range"
+            min="0"
+            max={maxX}
+            value={offsetX}
+            on:input={(event) => (x = event.currentTarget.valueAsNumber)}
+          />
+        </label>
+        <label>
+          Y ↕
+          <input type="range" min="0" max="50" bind:value={y} />
+        </label>
+        <button on:click={resetLayout}>{getMessage("resetToDefaults")}</button>
+      </div>
+    </details>
+  {/if}
+  <div style="display: flex; flex-wrap: wrap;" bind:clientWidth={playerWidth}>
     <video
       bind:this={videoEl}
+      style:width={customWidth ? `${customWidth}px` : null}
+      style:margin-left={`${offsetX}px`}
+      style:margin-top={`${y}vh`}
       controls
       style={objectURL ? "" : "display: none; "}
     />
@@ -171,7 +228,21 @@ along with Jump Cutter Browser Extension.  If not, see <https://www.gnu.org/lice
     flex-direction: column;
   }
 
+  .layout-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--common-margin);
+    margin-block: var(--common-margin);
+  }
+
+  .layout-controls label {
+    display: flex;
+    align-items: center;
+    gap: var(--common-margin);
+  }
+
   video {
+    align-self: flex-start;
     max-height: calc(100vh - 2 * var(--common-margin));
     margin-bottom: var(--common-margin);
     max-width: 100%;
